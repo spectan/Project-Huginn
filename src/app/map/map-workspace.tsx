@@ -3685,7 +3685,7 @@ function WildernessOverlay({
   useEffect(() => {
     let isCancelled = false;
 
-    if (!visible || deeds.length === 0) {
+    if (!visible) {
       return () => {
         isCancelled = true;
       };
@@ -3782,8 +3782,8 @@ function WildernessOverlay({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canvasKey, visible, waterMaskUrl]);
 
-  // Without deeds nothing is rebuilt, so never show a canvas left over from earlier deeds.
-  if (!visible || overlay === null || overlay.sizeKey !== sizeKey || deeds.length === 0) {
+  // The overlay is drawn even on a map with no deeds: the map edge and water exclusions still apply.
+  if (!visible || overlay === null || overlay.sizeKey !== sizeKey) {
     return null;
   }
 

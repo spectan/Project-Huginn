@@ -2158,6 +2158,49 @@ describe("MapPage", () => {
     ));
   });
 
+  it("draws the wilderness overlay with the map-edge exclusion even when the map has no deeds", async () => {
+    const fillRect = vi.fn();
+    const context = {
+      arc: vi.fn(),
+      beginPath: vi.fn(),
+      drawImage: vi.fn(),
+      fill: vi.fn(),
+      fillRect,
+      getImageData: () => ({ data: new Uint8ClampedArray(4) }),
+      putImageData: vi.fn()
+    };
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context as never);
+    vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue("data:image/png;base64,AAAA");
+    // jsdom never loads images, so report the water mask as loaded as soon as it is requested.
+    const srcDescriptor = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src");
+    Object.defineProperty(HTMLImageElement.prototype, "src", {
+      configurable: true,
+      get: () => "",
+      set(this: HTMLImageElement) {
+        queueMicrotask(() => this.onload?.(new Event("load")));
+      }
+    });
+
+    renderWorkspace({
+      initialMarkers: [],
+      initialSettings: {
+        ...DEFAULT_USER_MAP_SETTINGS,
+        markerVisibility: { ...DEFAULT_USER_MAP_SETTINGS.markerVisibility, wildernessOverlay: true }
+      }
+    });
+
+    expect(await screen.findByTestId("wilderness-overlay")).toBeTruthy();
+    // Full-map fill, then the four 510-tile edge strips are cleared; no deed circles.
+    expect(fillRect).toHaveBeenCalledWith(0, 0, 2048, 2048);
+    expect(fillRect).toHaveBeenCalledWith(0, 0, 2048, 510);
+    expect(fillRect).toHaveBeenCalledWith(0, 1538, 2048, 510);
+    expect(context.arc).not.toHaveBeenCalled();
+
+    if (srcDescriptor !== undefined) {
+      Object.defineProperty(HTMLImageElement.prototype, "src", srcDescriptor);
+    }
+  });
+
   it("draws allied deeds in their alliance color and leaves other deeds on the deed color", () => {
     renderWorkspace({
       initialAlliances: [{ id: "alliance-1", name: "Northern League" }],

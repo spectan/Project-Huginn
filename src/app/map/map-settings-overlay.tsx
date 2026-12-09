@@ -1094,10 +1094,11 @@ function AllianceRow({
           <input
             aria-label={`${alliance.name} alliance color`}
             className="map-layer-color"
-            disabled={!viewerCanWrite || inheritsColor}
+            disabled={!viewerCanWrite}
             onChange={(event) => {
               onColorChange(alliance.id, event.target.value);
             }}
+            title="Pick a color for this alliance's deeds"
             type="color"
             value={allianceColor ?? inheritedColor}
           />
@@ -1145,18 +1146,18 @@ function AllianceRow({
         ) : null}
       </div>
       <div className="map-note-category-settings-options">
-        <label className="map-note-category-inherit">
-          <input
-            aria-label={`${alliance.name} inherit Deeds color`}
-            checked={inheritsColor}
-            disabled={!viewerCanWrite}
-            onChange={() => {
-              onColorChange(alliance.id, inheritsColor ? inheritedColor : null);
-            }}
-            type="checkbox"
-          />
-          <span>Inherit Deeds color</span>
-        </label>
+        <span className="map-note-category-inherit" data-testid={`alliance-color-status-${alliance.id}`}>
+          {inheritsColor ? "Using the Deeds color. Pick a color to change it." : "Custom color"}
+        </span>
+        {!inheritsColor && viewerCanWrite ? (
+          <button
+            aria-label={`Reset ${alliance.name} alliance color`}
+            onClick={() => onColorChange(alliance.id, null)}
+            type="button"
+          >
+            Reset to Deeds color
+          </button>
+        ) : null}
       </div>
     </form>
   );

@@ -137,18 +137,25 @@ describe("MapSettingsOverlay", () => {
     expect(colored.value).toBe("#112233");
     expect(colored.disabled).toBe(false);
     expect(inheriting.value).toBe(DEFAULT_USER_MAP_SETTINGS.markerColors.deeds);
-    expect(inheriting.disabled).toBe(true);
+    // Picking a color works straight away, with no checkbox to untick first.
+    expect(inheriting.disabled).toBe(false);
+    expect(screen.getByTestId("alliance-color-status-alliance-1").textContent).toBe("Custom color");
+    expect(screen.getByTestId("alliance-color-status-alliance-2").textContent).toContain("Using the Deeds color");
+
+    fireEvent.change(inheriting, { target: { value: "#778899" } });
+
+    expect(props.onAllianceColorChange).toHaveBeenCalledWith("alliance-2", "#778899");
 
     fireEvent.change(colored, { target: { value: "#445566" } });
 
     expect(props.onAllianceColorChange).toHaveBeenCalledWith("alliance-1", "#445566");
 
-    fireEvent.click(screen.getByLabelText("Southern Pact inherit Deeds color"));
+    // Only an alliance with its own color offers a reset back to the Deeds color.
+    expect(screen.queryByRole("button", { name: "Reset Southern Pact alliance color" })).toBeNull();
 
-    expect(props.onAllianceColorChange).toHaveBeenCalledWith(
-      "alliance-2",
-      DEFAULT_USER_MAP_SETTINGS.markerColors.deeds
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Reset Northern League alliance color" }));
+
+    expect(props.onAllianceColorChange).toHaveBeenCalledWith("alliance-1", null);
   });
 
   it("creates, renames and (for admins only) deletes alliances", async () => {
