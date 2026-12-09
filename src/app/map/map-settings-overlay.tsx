@@ -10,12 +10,14 @@ import {
 import { TILE_HIGHLIGHT_GROUPS } from "@/lib/domain/tile-highlighting";
 import {
   parseUserMapSettings,
+  type AllianceColors,
   type NoteCategoryColors,
   type NoteCategoryMarkerShapes,
   type NoteCategoryPipSizes,
   type UserMapSettings
 } from "@/lib/map-settings/map-settings";
 import type {
+  DeedAlliance,
   MarkerColors,
   MarkerOpacities,
   MarkerVisibility,
@@ -26,6 +28,8 @@ import { DialogHeader } from "./dialog-header";
 import { jsonRequest } from "./map-helpers";
 
 type MapSettingsOverlayProps = {
+  allianceColors: AllianceColors;
+  alliances: DeedAlliance[];
   isOpen: boolean;
   mapId: string;
   markerColors: MarkerColors;
@@ -46,6 +50,10 @@ type MapSettingsOverlayProps = {
   onMarkerColorsChange(colors: MarkerColors): void;
   onMarkerOpacitiesChange(opacities: MarkerOpacities): void;
   onMarkerVisibilityChange(visibility: MarkerVisibility): void;
+  onAllianceColorChange(allianceId: string, color: string | null): void;
+  onAllianceCreate(input: AllianceFormInput): Promise<AllianceMutationResult>;
+  onAllianceDelete(allianceId: string): Promise<boolean>;
+  onAllianceUpdate(allianceId: string, input: AllianceFormInput): Promise<AllianceMutationResult>;
   onNoteCategoryColorChange(categoryId: string, color: string | null): void;
   onNoteCategoryMarkerShapeChange(categoryId: string, markerShape: NoteCategoryMarkerShape): void;
   onNoteCategoryPipSizeChange(categoryId: string, pipSize: number): void;
@@ -121,6 +129,14 @@ type NoteCategoryFormInput = {
   name: string;
 };
 
+type AllianceFormInput = {
+  name: string;
+};
+
+export type AllianceMutationResult =
+  | { alliance: DeedAlliance; ok: true }
+  | { error: string | null; ok: false };
+
 // `error` carries the server's message when it sent one; the overlay falls back to a generic message.
 export type NoteCategoryMutationResult =
   | { category: NoteCategory; ok: true }
@@ -130,6 +146,8 @@ export type NoteCategoryMutationResult =
 const MAX_NOTE_CATEGORY_NAME_LENGTH = 80;
 
 export function MapSettingsOverlay({
+  allianceColors,
+  alliances,
   isOpen,
   mapId,
   markerColors,
@@ -149,6 +167,10 @@ export function MapSettingsOverlay({
   onMarkerColorsChange,
   onMarkerOpacitiesChange,
   onMarkerVisibilityChange,
+  onAllianceColorChange,
+  onAllianceCreate,
+  onAllianceDelete,
+  onAllianceUpdate,
   onNoteCategoryColorChange,
   onNoteCategoryMarkerShapeChange,
   onNoteCategoryPipSizeChange,
@@ -228,6 +250,17 @@ export function MapSettingsOverlay({
               </Fragment>
             ))}
           </fieldset>
+          <DeedAllianceSettings
+            allianceColors={allianceColors}
+            alliances={alliances}
+            markerColors={markerColors}
+            viewerCanWrite={viewerCanWrite}
+            viewerIsAdmin={viewerIsAdmin}
+            onColorChange={onAllianceColorChange}
+            onCreate={onAllianceCreate}
+            onDelete={onAllianceDelete}
+            onUpdate={onAllianceUpdate}
+          />
           <NoteCategorySettings
             markerColors={markerColors}
             noteCategories={noteCategories}
@@ -895,6 +928,234 @@ function NoteCategoryRow({
               <option key={shape} value={shape}>{shape.charAt(0).toUpperCase() + shape.slice(1)}</option>
             ))}
           </select>
+        </label>
+      </div>
+    </form>
+  );
+}
+
+function DeedAllianceSettings({
+  allianceColors,
+  alliances,
+  markerColors,
+  viewerCanWrite,
+  viewerIsAdmin,
+  onColorChange,
+  onCreate,
+  onDelete,
+  onUpdate
+}: {
+  allianceColors: AllianceColors;
+  alliances: DeedAlliance[];
+  markerColors: MarkerColors;
+  viewerCanWrite: boolean;
+  viewerIsAdmin: boolean;
+  onColorChange(allianceId: string, color: string | null): void;
+  onCreate(input: AllianceFormInput): Promise<AllianceMutationResult>;
+  onDelete(allianceId: string): Promise<boolean>;
+  onUpdate(allianceId: string, input: AllianceFormInput): Promise<AllianceMutationResult>;
+}) {
+  const [isAdding, setIsAdding] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(false);
+  const [newAllianceName, setNewAllianceName] = useState("");
+  const [allianceError, setAllianceError] = useState<string | null>(null);
+  const handleUpdate = useCallback(async (allianceId: string, input: AllianceFormInput) => {
+    setAllianceError(null);
+    const result = await onUpdate(allianceId, input);
+
+    if (!result.ok) {
+      setAllianceError(result.error ?? "Alliance could not be saved");
+    }
+
+    return result;
+  }, [onUpdate]);
+  const handleDelete = useCallback(async (allianceId: string) => {
+    setAllianceError(null);
+    const deleted = await onDelete(allianceId);
+
+    if (!deleted) {
+      setAllianceError("Alliance could not be deleted");
+    }
+
+    return deleted;
+  }, [onDelete]);
+
+  return (
+    <fieldset className="map-layer-controls map-note-category-controls">
+      <legend className="map-sr-only">Deed Alliances</legend>
+      <LayerCategory
+        isExpanded={isExpanded}
+        label="Deed Alliances"
+        onToggle={() => setIsExpanded((current) => !current)}
+      />
+      {isExpanded ? (
+        <>
+          {alliances.map((alliance) => (
+            <AllianceRow
+              alliance={alliance}
+              allianceColor={allianceColors[alliance.id]}
+              inheritedColor={markerColors.deeds}
+              key={alliance.id}
+              viewerCanWrite={viewerCanWrite}
+              viewerIsAdmin={viewerIsAdmin}
+              onColorChange={onColorChange}
+              onDelete={handleDelete}
+              onUpdate={handleUpdate}
+            />
+          ))}
+          {viewerCanWrite ? (
+            <div className="map-note-category-add">
+              {isAdding ? (
+                <form
+                  className="map-note-category-add-form"
+                  onSubmit={(event: FormEvent<HTMLFormElement>) => {
+                    event.preventDefault();
+                    setAllianceError(null);
+                    void onCreate({
+                      name: newAllianceName
+                    }).then((result) => {
+                      if (!result.ok) {
+                        setAllianceError(result.error ?? "Alliance could not be created");
+                        return;
+                      }
+
+                      setNewAllianceName("");
+                      setIsAdding(false);
+                    });
+                  }}
+                >
+                  <label>
+                    <span>Name</span>
+                    <input
+                      aria-label="New alliance name"
+                      maxLength={MAX_NOTE_CATEGORY_NAME_LENGTH}
+                      onChange={(event) => setNewAllianceName(event.target.value)}
+                      value={newAllianceName}
+                    />
+                  </label>
+                  <button aria-label="Create alliance" type="submit">Create</button>
+                </form>
+              ) : (
+                <button onClick={() => setIsAdding(true)} type="button">
+                  Add alliance
+                </button>
+              )}
+            </div>
+          ) : null}
+          {allianceError !== null ? <p className="map-note-category-error" role="alert">{allianceError}</p> : null}
+        </>
+      ) : null}
+    </fieldset>
+  );
+}
+
+function AllianceRow({
+  alliance,
+  allianceColor,
+  inheritedColor,
+  viewerCanWrite,
+  viewerIsAdmin,
+  onColorChange,
+  onDelete,
+  onUpdate
+}: {
+  alliance: DeedAlliance;
+  allianceColor: string | undefined;
+  inheritedColor: string;
+  viewerCanWrite: boolean;
+  viewerIsAdmin: boolean;
+  onColorChange(allianceId: string, color: string | null): void;
+  onDelete(allianceId: string): Promise<boolean>;
+  onUpdate(allianceId: string, input: AllianceFormInput): Promise<AllianceMutationResult>;
+}) {
+  const [name, setName] = useState(alliance.name);
+  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
+  const inheritsColor = allianceColor === undefined;
+
+  return (
+    <form
+      className="map-note-category-settings-row"
+      data-testid={`alliance-row-${alliance.id}`}
+      onSubmit={(event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+
+        if (!viewerCanWrite) {
+          return;
+        }
+
+        void onUpdate(alliance.id, {
+          name
+        });
+      }}
+    >
+      <div className="map-note-category-settings-heading">
+        <label className="map-note-category-color-field">
+          <span>Color</span>
+          <input
+            aria-label={`${alliance.name} alliance color`}
+            className="map-layer-color"
+            disabled={!viewerCanWrite || inheritsColor}
+            onChange={(event) => {
+              onColorChange(alliance.id, event.target.value);
+            }}
+            type="color"
+            value={allianceColor ?? inheritedColor}
+          />
+        </label>
+        <label>
+          <span>Name</span>
+          <input
+            aria-label={`${alliance.name} alliance name`}
+            disabled={!viewerCanWrite}
+            maxLength={MAX_NOTE_CATEGORY_NAME_LENGTH}
+            onChange={(event) => setName(event.target.value)}
+            value={name}
+          />
+        </label>
+        {viewerCanWrite ? (
+          <button
+            aria-label={`Save ${alliance.name} alliance`}
+            className="map-note-category-icon-button"
+            type="submit"
+          >
+            ✓
+          </button>
+        ) : null}
+        {viewerIsAdmin ? (
+          <button
+            aria-label={`Delete ${alliance.name} alliance`}
+            className="map-note-category-delete map-note-category-icon-button"
+            onClick={() => setIsConfirmingDelete(true)}
+            type="button"
+          >
+            ×
+          </button>
+        ) : null}
+        {isConfirmingDelete ? (
+          <MapConfirmDialog
+            confirmLabel="Delete"
+            message={`Delete the ${alliance.name} alliance? Its deeds will become non-allied.`}
+            title="Delete alliance"
+            onCancel={() => setIsConfirmingDelete(false)}
+            onConfirm={() => {
+              setIsConfirmingDelete(false);
+              void onDelete(alliance.id);
+            }}
+          />
+        ) : null}
+      </div>
+      <div className="map-note-category-settings-options">
+        <label className="map-note-category-inherit">
+          <input
+            aria-label={`${alliance.name} inherit Deeds color`}
+            checked={inheritsColor}
+            disabled={!viewerCanWrite}
+            onChange={() => {
+              onColorChange(alliance.id, inheritsColor ? inheritedColor : null);
+            }}
+            type="checkbox"
+          />
+          <span>Inherit Deeds color</span>
         </label>
       </div>
     </form>

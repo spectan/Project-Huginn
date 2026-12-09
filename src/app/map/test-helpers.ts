@@ -94,6 +94,7 @@ export const makeTower = (overrides: Partial<TowerWorkspaceMarker> = {}): TowerW
 });
 
 export const makeDeed = (overrides: Partial<DeedWorkspaceMarker> = {}): DeedWorkspaceMarker => ({
+  alliance: null,
   east: 5,
   foundingDate: null,
   founder: "Founder",

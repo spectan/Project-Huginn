@@ -64,6 +64,18 @@ export function createUserMapSettingsDependencies(): SaveUserMapSettingsDependen
         isActive: true
       }
     }),
+    findDeedAllianceIds: async (mapId) => {
+      const alliances = await prisma.deedAlliance.findMany({
+        select: {
+          id: true
+        },
+        where: {
+          mapId
+        }
+      });
+
+      return alliances.map((alliance) => alliance.id);
+    },
     findNoteCategoryIds: async (mapId) => {
       const categories = await prisma.noteCategory.findMany({
         select: {

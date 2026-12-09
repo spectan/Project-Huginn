@@ -226,6 +226,7 @@ function createDependencies(): MarkerServiceDependencies & { auditEvents: unknow
         .sort((a, b) => a.slot - b.slot)
     ),
     markers,
+    deedAllianceExists: async () => true,
     noteCategoryExists: async (mapId, name) => (
       name === "General" ||
       name === "Landmarks" ||
@@ -558,6 +559,7 @@ describe("marker service", () => {
     expect(result).toEqual({
       ok: true,
       value: {
+        alliance: null,
         east: 7,
         foundingDate: "2026-05-10",
         founder: "Founder",
@@ -573,6 +575,40 @@ describe("marker service", () => {
         y: 120
       }
     });
+  });
+
+  it("saves a deed's alliance only when the alliance exists on the map", async () => {
+    const deed = {
+      alliance: "Northern League",
+      east: 7,
+      foundingDate: "",
+      founder: "Founder",
+      name: "Oak Harbour",
+      north: 5,
+      perimeter: 5,
+      south: 8,
+      type: "deed" as const,
+      west: 6,
+      x: 100,
+      y: 120
+    };
+
+    const created = await createMarker({ actor: writer, input: deed, mapId: "map-1" }, deps);
+
+    expect(created).toMatchObject({ ok: true, value: { alliance: "Northern League" } });
+
+    deps.deedAllianceExists = async () => false;
+
+    await expect(createMarker({ actor: writer, input: deed, mapId: "map-1" }, deps)).resolves.toEqual({
+      error: "Deed alliance does not exist on this map",
+      ok: false
+    });
+    // Leaving the alliance blank never needs a lookup.
+    await expect(createMarker({
+      actor: writer,
+      input: { ...deed, alliance: "" },
+      mapId: "map-1"
+    }, deps)).resolves.toMatchObject({ ok: true, value: { alliance: null } });
   });
 
   it("creates a rift marker with optional dates and notes", async () => {

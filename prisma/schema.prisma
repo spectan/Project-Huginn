@@ -172,6 +172,7 @@ model Map {
   locateSouls     LocateSoul[]
   paths           PathMarker[]
   noteCategories  NoteCategory[]
+  deedAlliances   DeedAlliance[]
   auditEvents     AuditEvent[]
   events          Event[]
   userSettings    UserMapSettings[]
@@ -255,6 +256,8 @@ model Deed {
   // Set when the deed was disbanded into an "Abandoned Deed" note, so a
   // restore can retire that note. Null for plain deletes.
   disbandNoteId   String?
+  // Name of the DeedAlliance on the same map; null for non-allied deeds.
+  alliance        String?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
@@ -428,6 +431,18 @@ model NoteCategory {
 
   @@unique([mapId, name])
   @@map("note_categories")
+}
+
+model DeedAlliance {
+  id        String   @id @default(cuid())
+  mapId     String
+  map       Map      @relation(fields: [mapId], references: [id], onDelete: Cascade)
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([mapId, name])
+  @@map("deed_alliances")
 }
 
 model UserMapSettings {

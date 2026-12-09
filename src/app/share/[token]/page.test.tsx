@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   getUserMapSettings: vi.fn(),
   listActiveMapSummaries: vi.fn(),
   listMarkers: vi.fn(),
+  listDeedAlliances: vi.fn(),
   listNoteCategories: vi.fn(),
   resolveShareLink: vi.fn(),
   workspaceProps: [] as Array<Record<string, unknown>>
@@ -32,6 +33,7 @@ vi.mock("@/lib/markers/database", () => ({
   createMarkerDependencies: vi.fn(() => ({})),
   findActiveMap: mocks.findActiveMap,
   listActiveMapSummaries: mocks.listActiveMapSummaries,
+  listDeedAlliances: mocks.listDeedAlliances,
   listNoteCategories: mocks.listNoteCategories
 }));
 
@@ -99,6 +101,7 @@ describe("SharePage", () => {
     mocks.findActiveMap.mockResolvedValue(activeMap);
     mocks.listMarkers.mockResolvedValue(ok({ map: activeMap, markers: [] }));
     mocks.listNoteCategories.mockResolvedValue([]);
+    mocks.listDeedAlliances.mockResolvedValue([]);
     mocks.getUserMapSettings.mockResolvedValue(ok(DEFAULT_USER_MAP_SETTINGS));
   });
 

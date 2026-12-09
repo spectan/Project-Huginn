@@ -4,6 +4,7 @@ import {
   checkUserMapSettingsCaps,
   mergeUserMapSettingsInput,
   parseUserMapSettings,
+  pruneAllianceColors,
   pruneNoteCategoryStyles,
   type UserMapSettings
 } from "./map-settings";
@@ -58,6 +59,7 @@ type UserMapSettingsStore = Pick<UserMapSettingsDependencies, "findSettings" | "
  */
 export type SaveUserMapSettingsDependencies = UserMapSettingsDependencies & {
   /** Ids of the map's note categories (the keys of the per-category style maps). */
+  findDeedAllianceIds(mapId: string): Promise<string[]>;
   findNoteCategoryIds(mapId: string): Promise<string[]>;
   withSettingsLock<T>(
     input: { mapId: string; userId: string },
@@ -119,19 +121,20 @@ export async function saveUserMapSettings(
   }
 
   const categoryIds = new Set(await dependencies.findNoteCategoryIds(map.id));
+  const allianceIds = new Set(await dependencies.findDeedAllianceIds(map.id));
 
   const saved = await dependencies.withSettingsLock(
     { mapId: map.id, userId: input.actor.id },
     async (store): Promise<Result<UserMapSettingsRecord>> => {
       const stored = await store.findSettings(input.actor.id, map.id);
-      // Style entries for deleted note categories are dropped on every save.
-      const current = pruneNoteCategoryStyles(
-        parseUserMapSettings(stored?.settings ?? null),
-        categoryIds
+      // Style entries for deleted note categories and alliances are dropped on every save.
+      const current = pruneAllianceColors(
+        pruneNoteCategoryStyles(parseUserMapSettings(stored?.settings ?? null), categoryIds),
+        allianceIds
       );
-      const mergedSettings = pruneNoteCategoryStyles(
-        mergeUserMapSettingsInput(current, input.input),
-        categoryIds
+      const mergedSettings = pruneAllianceColors(
+        pruneNoteCategoryStyles(mergeUserMapSettingsInput(current, input.input), categoryIds),
+        allianceIds
       );
       const capError = checkUserMapSettingsCaps(mergedSettings, current);
 

@@ -26,6 +26,7 @@ function createLock(): SaveUserMapSettingsDependencies["withSettingsLock"] {
 
 /** Note category ids that exist on every test map. */
 const noteCategoryIds: { current: string[] } = { current: [] };
+const allianceIds: { current: string[] } = { current: [] };
 
 // The lock hands `work` the dependencies' own store; set per factory call.
 const storeRef: { current: Pick<SaveUserMapSettingsDependencies, "findSettings" | "upsertSettings"> | null } = {
@@ -77,6 +78,7 @@ function createDependencies(): SaveUserMapSettingsDependencies {
 
   return {
     findMap: async (mapId) => maps.has(mapId) ? { id: mapId } : null,
+    findDeedAllianceIds: async () => allianceIds.current,
     findNoteCategoryIds: async () => noteCategoryIds.current,
     ...store,
     withSettingsLock: createLock()
@@ -88,6 +90,7 @@ describe("user map settings service", () => {
 
   beforeEach(() => {
     noteCategoryIds.current = [];
+    allianceIds.current = [];
     dependencies = createDependencies();
   });
 
@@ -121,6 +124,18 @@ describe("user map settings service", () => {
     }, dependencies);
 
     expect(result.ok && result.value.noteCategoryColors).toEqual({ "cat-live": "#ffffff" });
+  });
+
+  it("drops alliance colors for alliances that no longer exist on save", async () => {
+    allianceIds.current = ["alliance-live"];
+
+    const result = await saveUserMapSettings({
+      actor: readableActor,
+      input: { allianceColors: { "alliance-gone": "#000000", "alliance-live": "#ff8800" } },
+      mapId: "map-1"
+    }, dependencies);
+
+    expect(result.ok && result.value.allianceColors).toEqual({ "alliance-live": "#ff8800" });
   });
 
   it("rejects a save over the annotation cap without storing it", async () => {
@@ -307,6 +322,7 @@ function createProfileDependencies(): SettingsProfilesDependencies & SaveUserMap
 
   return {
     findMap: async (mapId) => maps.has(mapId) ? { id: mapId } : null,
+    findDeedAllianceIds: async () => allianceIds.current,
     findNoteCategoryIds: async () => noteCategoryIds.current,
     ...store,
     withSettingsLock: createLock(),

@@ -51,6 +51,8 @@ export type TowerMarkerInput = {
 type CampType = "Rift" | "Goblin";
 
 export type DeedInput = {
+  // Name of a DeedAlliance on the map; empty for a non-allied deed.
+  alliance?: string;
   east: number;
   foundingDate: string;
   founder: string;
@@ -64,6 +66,7 @@ export type DeedInput = {
 };
 
 export type DeedMarkerInput = {
+  alliance: string | null;
   east: number;
   foundingDate: Date | null;
   founder: string;
@@ -288,6 +291,11 @@ export function validateDeedInput(
     return founder;
   }
 
+  const alliance = normalizeOptionalText(input.alliance ?? "", "Alliance", MAX_NAME_LENGTH);
+  if (!alliance.ok) {
+    return alliance;
+  }
+
   if (
     coordinate.value.x - west.value - perimeter.value < 0 ||
     coordinate.value.y - north.value - perimeter.value < 0 ||
@@ -298,6 +306,7 @@ export function validateDeedInput(
   }
 
   return ok({
+    alliance: alliance.value === "" ? null : alliance.value,
     east: east.value,
     foundingDate: foundingDate.value,
     founder: founder.value,

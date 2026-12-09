@@ -233,6 +233,7 @@ describe("validateDeedInput", () => {
     ).toEqual({
       ok: true,
       value: {
+        alliance: null,
         foundingDate: new Date("2026-05-10T00:00:00.000Z"),
         name: "Oak Harbour",
         x: 100,
@@ -244,6 +245,35 @@ describe("validateDeedInput", () => {
         south: 8,
         founder: "Founder"
       }
+    });
+  });
+
+  it("trims the alliance and treats a blank alliance as non-allied", () => {
+    const base = {
+      east: 5,
+      foundingDate: "",
+      founder: "Founder",
+      name: "Oak Harbour",
+      north: 5,
+      perimeter: 5,
+      south: 5,
+      west: 5,
+      x: 100,
+      y: 120
+    };
+
+    expect(validateDeedInput({ ...base, alliance: "  Northern League " }, bounds)).toMatchObject({
+      ok: true,
+      value: { alliance: "Northern League" }
+    });
+    expect(validateDeedInput({ ...base, alliance: "   " }, bounds)).toMatchObject({
+      ok: true,
+      value: { alliance: null }
+    });
+    expect(validateDeedInput(base, bounds)).toMatchObject({ ok: true, value: { alliance: null } });
+    expect(validateDeedInput({ ...base, alliance: "x".repeat(81) }, bounds)).toEqual({
+      error: "Alliance must be 80 characters or less",
+      ok: false
     });
   });
 

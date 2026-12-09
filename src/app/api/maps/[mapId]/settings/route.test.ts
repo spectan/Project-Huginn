@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => {
   };
   const dependencies: SaveUserMapSettingsDependencies = {
     findMap: vi.fn(async (mapId) => mapId === "map-1" ? { id: mapId } : null),
+    findDeedAllianceIds: vi.fn(async () => ["alliance-1"]),
     findNoteCategoryIds: vi.fn(async () => ["cat-1"]),
     ...store,
     withSettingsLock: vi.fn(async (_input, work) => work(store)) as SaveUserMapSettingsDependencies["withSettingsLock"]

@@ -201,6 +201,7 @@ export type MarkerServiceDependencies = CanaryDependencies & {
   } | null>;
   findMap(mapId: string): Promise<MapRecord | null>;
   markers: { [K in MarkerKind]: MarkerStore<K> };
+  deedAllianceExists(mapId: string, name: string): Promise<boolean>;
   noteCategoryExists(mapId: string, name: string): Promise<boolean>;
   now(): Date;
   recordAudit(input: MarkerAuditInput): Promise<void>;
@@ -235,7 +236,14 @@ const MARKER_KINDS: { [K in MarkerKind]: MarkerKindHandler<K> } = {
     validate: validateCampInput
   },
   deed: {
+    // Only a new or changed alliance must exist; an unchanged one is left as-is.
+    checkWrite: async (dependencies, mapId, deed, existing) => (
+      deed.alliance === null || deed.alliance === (existing?.alliance ?? null)
+        ? ok(true)
+        : requireDeedAlliance(dependencies, mapId, deed.alliance)
+    ),
     parse: (read) => ({
+      alliance: read.str("alliance"),
       east: read.num("east"),
       foundingDate: read.str("foundingDate"),
       founder: read.str("founder"),
@@ -773,6 +781,7 @@ function formatOptionalHundredths(value: number | null): string {
 
 function serializeDeed(deed: DeedRecord): DeedWorkspaceMarker {
   return {
+    alliance: deed.alliance,
     east: deed.east,
     foundingDate: formatOptionalDate(deed.foundingDate),
     founder: deed.founder,
@@ -973,6 +982,18 @@ async function checkWriteAccess(
 
   await auditAuthorizationFailure(dependencies, actor, mapId, "MARKER_WRITE");
   return err(WRITE_ACCESS_REQUIRED);
+}
+
+async function requireDeedAlliance(
+  dependencies: MarkerServiceDependencies,
+  mapId: string,
+  alliance: string
+): Promise<Result<true>> {
+  if (!await dependencies.deedAllianceExists(mapId, alliance)) {
+    return err("Deed alliance does not exist on this map");
+  }
+
+  return ok(true);
 }
 
 async function requireNoteCategory(

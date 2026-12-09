@@ -8,6 +8,7 @@ import {
   createMarkerDependencies,
   findActiveMap,
   listActiveMapSummaries,
+  listDeedAlliances,
   listNoteCategories
 } from "@/lib/markers/database";
 import { listMarkers } from "@/lib/markers/marker-service";
@@ -29,6 +30,7 @@ export default async function MapPage({ searchParams }: MapPageProps) {
 
   return (
     <MapWorkspace
+      initialAlliances={workspace?.alliances ?? []}
       initialMarkers={workspace?.markers ?? []}
       initialNoteCategories={workspace?.noteCategories ?? []}
       initialSettings={workspace?.settings}
@@ -71,8 +73,9 @@ export async function getWorkspaceData(
     return null;
   }
 
-  const [noteCategories, mapSettings, latestUniqueSlain] = await Promise.all([
+  const [noteCategories, alliances, mapSettings, latestUniqueSlain] = await Promise.all([
     listNoteCategories(map.id),
+    listDeedAlliances(map.id),
     getReadableUserMapSettings(viewer, map.id),
     findLatestUniqueSlain(map.id)
   ]);
@@ -85,6 +88,7 @@ export async function getWorkspaceData(
 
   return {
     ...result.value,
+    alliances,
     lastUniqueSlainAt: latestUniqueSlain === null
       ? null
       : new Date(latestUniqueSlain.timestamp * 1000).toISOString(),

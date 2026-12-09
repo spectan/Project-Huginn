@@ -119,6 +119,76 @@ describe("MapSettingsOverlay", () => {
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
+  it("lists deed alliances with their own color, defaulting to the Deeds color", () => {
+    stubProfileFetch();
+    const { props } = renderOverlay({
+      allianceColors: { "alliance-1": "#112233" },
+      alliances: [
+        { id: "alliance-1", name: "Northern League" },
+        { id: "alliance-2", name: "Southern Pact" }
+      ]
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Deed Alliances" }));
+
+    const colored = screen.getByLabelText("Northern League alliance color") as HTMLInputElement;
+    const inheriting = screen.getByLabelText("Southern Pact alliance color") as HTMLInputElement;
+
+    expect(colored.value).toBe("#112233");
+    expect(colored.disabled).toBe(false);
+    expect(inheriting.value).toBe(DEFAULT_USER_MAP_SETTINGS.markerColors.deeds);
+    expect(inheriting.disabled).toBe(true);
+
+    fireEvent.change(colored, { target: { value: "#445566" } });
+
+    expect(props.onAllianceColorChange).toHaveBeenCalledWith("alliance-1", "#445566");
+
+    fireEvent.click(screen.getByLabelText("Southern Pact inherit Deeds color"));
+
+    expect(props.onAllianceColorChange).toHaveBeenCalledWith(
+      "alliance-2",
+      DEFAULT_USER_MAP_SETTINGS.markerColors.deeds
+    );
+  });
+
+  it("creates, renames and (for admins only) deletes alliances", async () => {
+    stubProfileFetch();
+    const alliance = { id: "alliance-1", name: "Northern League" };
+    const { props } = renderOverlay({ alliances: [alliance], viewerIsAdmin: false });
+    vi.mocked(props.onAllianceCreate).mockResolvedValue({ alliance, ok: true });
+    vi.mocked(props.onAllianceUpdate).mockResolvedValue({ alliance, ok: true });
+
+    fireEvent.click(screen.getByRole("button", { name: "Deed Alliances" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add alliance" }));
+    fireEvent.change(screen.getByLabelText("New alliance name"), { target: { value: "Eastern Accord" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create alliance" }));
+
+    await waitFor(() => expect(props.onAllianceCreate).toHaveBeenCalledWith({ name: "Eastern Accord" }));
+
+    fireEvent.change(screen.getByLabelText("Northern League alliance name"), { target: { value: "Northern Union" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Northern League alliance" }));
+
+    expect(props.onAllianceUpdate).toHaveBeenCalledWith("alliance-1", { name: "Northern Union" });
+    expect(screen.queryByRole("button", { name: "Delete Northern League alliance" })).toBeNull();
+  });
+
+  it("confirms alliance deletion for admins", () => {
+    stubProfileFetch();
+    const { props } = renderOverlay({
+      alliances: [{ id: "alliance-1", name: "Northern League" }],
+      viewerIsAdmin: true
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Deed Alliances" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete Northern League alliance" }));
+
+    const dialog = screen.getByRole("alertdialog", { name: "Delete alliance" });
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+    expect(props.onAllianceDelete).toHaveBeenCalledWith("alliance-1");
+  });
+
   it("loads the profile list and renders filled and empty slots", async () => {
     const fetchMock = stubProfileFetch({ profiles: [combatProfile] });
     renderOverlay();
@@ -243,6 +313,8 @@ describe("MapSettingsOverlay", () => {
 
 function renderOverlay(overrides: Partial<OverlayProps> = {}) {
   const props: OverlayProps = {
+    allianceColors: {},
+    alliances: [],
     isOpen: true,
     mapId: "map-celebration",
     markerColors: DEFAULT_USER_MAP_SETTINGS.markerColors,
@@ -257,6 +329,10 @@ function renderOverlay(overrides: Partial<OverlayProps> = {}) {
     tileHighlight: DEFAULT_USER_MAP_SETTINGS.tileHighlight,
     viewerCanWrite: true,
     viewerIsAdmin: false,
+    onAllianceColorChange: vi.fn(),
+    onAllianceCreate: vi.fn(),
+    onAllianceDelete: vi.fn(),
+    onAllianceUpdate: vi.fn(),
     onLoadSettings: vi.fn(),
     onMarkerColorsChange: vi.fn(),
     onMarkerOpacitiesChange: vi.fn(),

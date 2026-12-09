@@ -31,6 +31,7 @@ export default async function SharePage({ params }: SharePageProps) {
 
   return (
     <MapWorkspace
+      initialAlliances={workspace.alliances}
       initialMarkers={workspace.markers}
       initialNoteCategories={workspace.noteCategories}
       initialSettings={link.settings}

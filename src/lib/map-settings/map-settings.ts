@@ -23,12 +23,14 @@ export type EventFeedPanelSize = {
   width: number;
 };
 
+export type AllianceColors = Record<string, string>;
 export type NoteCategoryColors = Record<string, string>;
 export type NoteCategoryMarkerShapes = Record<string, NoteCategoryMarkerShape>;
 export type NoteCategoryPipSizes = Record<string, number>;
 export type UserAnnotation = AnnotationWorkspaceMarker;
 
 export type UserMapSettings = {
+  allianceColors: AllianceColors;
   annotations: UserAnnotation[];
   eventFeedPanelSize: EventFeedPanelSize;
   favoriteServerId: string | null;
@@ -119,6 +121,7 @@ const DEFAULT_EVENT_FEED_PANEL_SIZE: EventFeedPanelSize = {
 };
 
 export const DEFAULT_USER_MAP_SETTINGS: UserMapSettings = {
+  allianceColors: {},
   annotations: [],
   eventFeedPanelSize: DEFAULT_EVENT_FEED_PANEL_SIZE,
   favoriteServerId: null,
@@ -220,6 +223,7 @@ function parseUserMapSettingsWithFallback(
   const source = isRecord(input) ? input : {};
 
   return {
+    allianceColors: parseNoteCategoryColors(source.allianceColors, fallback.allianceColors),
     annotations: parseAnnotations(source.annotations, fallback.annotations),
     eventFeedPanelSize: parsePanelSize(source.eventFeedPanelSize, fallback.eventFeedPanelSize),
     favoriteServerId: parseFavoriteServerId(source.favoriteServerId, fallback.favoriteServerId),
@@ -435,6 +439,20 @@ export function pruneNoteCategoryStyles(
 }
 
 /**
+ * Drop alliance colors for deed alliances that no longer exist on the map
+ * (keys are deed alliance ids).
+ */
+export function pruneAllianceColors(
+  settings: UserMapSettings,
+  allianceIds: ReadonlySet<string>
+): UserMapSettings {
+  return {
+    ...settings,
+    allianceColors: pickKeys(settings.allianceColors, allianceIds)
+  };
+}
+
+/**
  * Enforce the collection caps on a save. Returns an error message when the
  * merged settings exceed a cap, or null. Settings stored before the caps
  * existed are grandfathered: a collection already over its cap may be saved
@@ -449,6 +467,7 @@ export function checkUserMapSettingsCaps(
   }
 
   const styleMaps = [
+    [merged.allianceColors, current.allianceColors],
     [merged.noteCategoryColors, current.noteCategoryColors],
     [merged.noteCategoryMarkerShapes, current.noteCategoryMarkerShapes],
     [merged.noteCategoryPipSizes, current.noteCategoryPipSizes]

@@ -44,6 +44,7 @@ export type TowerWorkspaceMarker = {
 };
 
 export type DeedWorkspaceMarker = {
+  alliance: string | null;
   east: number;
   foundingDate: string | null;
   founder: string;
@@ -242,6 +243,11 @@ export type TileHighlightSettings = {
   color: string;
   opacity: number;
   selection: string;
+};
+
+export type DeedAlliance = {
+  id: string;
+  name: string;
 };
 
 export type NoteCategory = {

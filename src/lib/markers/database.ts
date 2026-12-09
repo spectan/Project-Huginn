@@ -196,6 +196,12 @@ export function createMarkerDependencies(clientIp?: string): MarkerServiceDepend
         )
       }
     },
+    deedAllianceExists: async (mapId, name) => (
+      await prisma.deedAlliance.findUnique({
+        select: { id: true },
+        where: { mapId_name: { mapId, name } }
+      })
+    ) !== null,
     noteCategoryExists: async (mapId, name) => (
       await prisma.noteCategory.findUnique({
         select: { id: true },
@@ -276,4 +282,15 @@ export async function listNoteCategories(mapId: string) {
     ...category,
     markerShape: normalizeNoteCategoryMarkerShape(category.markerShape)
   }));
+}
+
+export async function listDeedAlliances(mapId: string) {
+  return prisma.deedAlliance.findMany({
+    orderBy: { name: "asc" },
+    select: {
+      id: true,
+      name: true
+    },
+    where: { mapId }
+  });
 }

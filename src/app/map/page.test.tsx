@@ -2142,6 +2142,7 @@ describe("MapPage", () => {
           type: "deed",
           x: 500,
           y: 600,
+          alliance: "",
           east: 5,
           foundingDate: "",
           founder: "Founder",
@@ -2155,6 +2156,50 @@ describe("MapPage", () => {
         method: "PATCH"
       }
     ));
+  });
+
+  it("draws allied deeds in their alliance color and leaves other deeds on the deed color", () => {
+    renderWorkspace({
+      initialAlliances: [{ id: "alliance-1", name: "Northern League" }],
+      initialMarkers: [
+        makeDeed({ alliance: "Northern League", id: "deed-allied", name: "Allied Hold", x: 500, y: 600 }),
+        makeDeed({ alliance: null, id: "deed-free", name: "Free Hold", x: 800, y: 900 }),
+        makeDeed({ alliance: "Uncolored League", id: "deed-orphan", name: "Orphan Hold", x: 300, y: 300 })
+      ],
+      initialSettings: {
+        ...DEFAULT_USER_MAP_SETTINGS,
+        allianceColors: { "alliance-1": "#112233" }
+      }
+    });
+
+    expect(screen.getByTestId("deed-border-top-deed-allied").style.backgroundColor).toBe("rgb(17, 34, 51)");
+    expect(screen.getByTestId("deed-perimeter-top-deed-allied").style.backgroundColor).toBe("rgb(17, 34, 51)");
+    expect(screen.getByTestId("deed-center-deed-allied").style.backgroundColor).toBe("rgb(17, 34, 51)");
+    expect(screen.getByTestId("deed-border-top-deed-free").style.backgroundColor).toBe("rgb(250, 204, 21)");
+    expect(screen.getByTestId("deed-center-deed-free").style.backgroundColor).toBe("rgb(250, 204, 21)");
+    expect(screen.getByTestId("deed-border-top-deed-orphan").style.backgroundColor).toBe("rgb(250, 204, 21)");
+  });
+
+  it("offers the map's alliances when editing a deed", () => {
+    renderWorkspace({
+      initialAlliances: [
+        { id: "alliance-1", name: "Northern League" },
+        { id: "alliance-2", name: "Southern Pact" }
+      ],
+      initialMarkers: [makeDeed({ alliance: "Southern Pact" })]
+    });
+
+    fireEvent.contextMenu(screen.getByTestId("deed-overlay-deed-1"), { clientX: 500, clientY: 600 });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Edit Deed Oak Harbour" }));
+
+    const select = screen.getByLabelText("Alliance") as HTMLSelectElement;
+
+    expect(Array.from(select.options).map((option) => option.textContent)).toEqual([
+      "None",
+      "Northern League",
+      "Southern Pact"
+    ]);
+    expect(select.value).toBe("Southern Pact");
   });
 
   it("updates the edited deed overlay while directional dimension fields change", () => {

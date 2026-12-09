@@ -48,6 +48,7 @@ import {
   DEFAULT_USER_MAP_SETTINGS,
   MIN_EVENT_FEED_PANEL_SIZE,
   parseUserMapSettings,
+  type AllianceColors,
   type EventFeedPanelSize,
   type NoteCategoryColors,
   type NoteCategoryMarkerShapes,
@@ -59,6 +60,7 @@ import {
 import type { WurmMapsEvent, WurmMapsEventFeed } from "@/lib/wurmmaps/event-feed";
 import {
   isPathMarkerType,
+  type DeedAlliance,
   type MarkerColors,
   type MarkerOpacities,
   type MarkerType,
@@ -71,7 +73,7 @@ import {
   type WorkspaceServer
 } from "@/lib/markers/marker-types";
 import { AccountOverlay, type AccountViewer } from "./account-overlay";
-import { MapSettingsOverlay, type NoteCategoryMutationResult } from "./map-settings-overlay";
+import { MapSettingsOverlay, type AllianceMutationResult, type NoteCategoryMutationResult } from "./map-settings-overlay";
 import { DialogHeader } from "./dialog-header";
 import {
   formatPixels,
@@ -360,6 +362,10 @@ type NoteCategoryEditorInput = {
   name: string;
 };
 
+type AllianceEditorInput = {
+  name: string;
+};
+
 type PendingSettingsSave = {
   mapId: string;
   settings: UserMapSettings;
@@ -367,6 +373,7 @@ type PendingSettingsSave = {
 };
 
 type MapWorkspaceProps = {
+  initialAlliances?: readonly DeedAlliance[];
   initialMarkers: WorkspaceMarker[];
   initialNoteCategories?: readonly NoteCategory[];
   initialSettings?: UserMapSettings;
@@ -379,6 +386,7 @@ type MapWorkspaceProps = {
 };
 
 export default function MapWorkspace({
+  initialAlliances = [],
   initialMarkers,
   initialNoteCategories = DEFAULT_NOTE_CATEGORIES,
   initialSettings = DEFAULT_USER_MAP_SETTINGS,
@@ -437,6 +445,7 @@ export default function MapWorkspace({
   const [markerVisibility, setMarkerVisibility] = useState<MarkerVisibility>(initialSettings.markerVisibility);
   const [markerColors, setMarkerColors] = useState<MarkerColors>(initialSettings.markerColors);
   const [markerOpacities, setMarkerOpacities] = useState<MarkerOpacities>(initialSettings.markerOpacities);
+  const [allianceColors, setAllianceColors] = useState<AllianceColors>(initialSettings.allianceColors);
   const [noteCategoryColors, setNoteCategoryColors] = useState<NoteCategoryColors>(initialSettings.noteCategoryColors);
   const [noteCategoryMarkerShapes, setNoteCategoryMarkerShapes] =
     useState<NoteCategoryMarkerShapes>(initialSettings.noteCategoryMarkerShapes);
@@ -497,6 +506,7 @@ export default function MapWorkspace({
     Array.from(initialNoteCategories.length === 0 ? DEFAULT_NOTE_CATEGORIES : initialNoteCategories)
       .map(normalizeNoteCategory)
   );
+  const [alliances, setAlliances] = useState<DeedAlliance[]>(() => sortAlliances(initialAlliances));
   const [searchQuery, setSearchQuery] = useState("");
   const [searchLinesEnabled, setSearchLinesEnabled] = useState(initialSettings.searchLinesEnabled);
   const dragRef = useRef<DragState | null>(null);
@@ -709,6 +719,7 @@ export default function MapWorkspace({
     mapPermissions: viewer.mapPermissions
   }, map.id);
   const userMapSettings = useMemo<UserMapSettings>(() => ({
+    allianceColors,
     annotations,
     eventFeedPanelSize,
     favoriteServerId,
@@ -724,6 +735,7 @@ export default function MapWorkspace({
     tileHighlight,
     tileHighlightPanelPosition
   }), [
+    allianceColors,
     annotations,
     eventFeedPanelSize,
     favoriteServerId,
@@ -748,6 +760,7 @@ export default function MapWorkspace({
   );
   // Annotations are left alone: profiles are shared across servers, so loading one keeps this map's annotations.
   const applySettings = useCallback((settings: UserMapSettings) => {
+    setAllianceColors(settings.allianceColors);
     setEventFeedPanelSize(settings.eventFeedPanelSize);
     setFavoriteServerId(settings.favoriteServerId);
     setMarkerColors(settings.markerColors);
@@ -948,6 +961,97 @@ export default function MapWorkspace({
 
     return true;
   }, [clearNoteCategoryPresentation, map, noteCategories, renameNoteCategoryOnMarkers]);
+  const createAlliance = useCallback(async (input: AllianceEditorInput): Promise<AllianceMutationResult> => {
+    if (map === null) {
+      return { error: null, ok: false };
+    }
+
+    const result = await requestJson<{ alliance: DeedAlliance }>(
+      `/api/maps/${map.id}/deed-alliances`,
+      jsonRequest("POST", input),
+      ""
+    );
+
+    if (!result.ok) {
+      return { error: result.error || null, ok: false };
+    }
+
+    const { alliance } = result.body;
+    setAlliances((current) => upsertAlliance(current, alliance));
+    return { alliance, ok: true };
+  }, [map]);
+  const renameAllianceOnDeeds = useCallback((from: string, to: string | null) => {
+    updateMarkers((current) => current.map((marker) => (
+      marker.type === "deed" && marker.alliance === from ? { ...marker, alliance: to } : marker
+    )));
+  }, [updateMarkers]);
+  const updateAllianceColor = useCallback((allianceId: string, color: string | null) => {
+    setAllianceColors((current) => {
+      const nextColors = { ...current };
+
+      if (color === null) {
+        delete nextColors[allianceId];
+      } else {
+        nextColors[allianceId] = color;
+      }
+
+      return nextColors;
+    });
+  }, []);
+  const updateAlliance = useCallback(async (
+    allianceId: string,
+    input: AllianceEditorInput
+  ): Promise<AllianceMutationResult> => {
+    if (map === null) {
+      return { error: null, ok: false };
+    }
+
+    const previousAlliance = alliances.find((alliance) => alliance.id === allianceId) ?? null;
+    const result = await requestJson<{ alliance: DeedAlliance }>(
+      `/api/maps/${map.id}/deed-alliances/${allianceId}`,
+      jsonRequest("PATCH", input),
+      ""
+    );
+
+    if (!result.ok) {
+      return { error: result.error || null, ok: false };
+    }
+
+    const { alliance } = result.body;
+    setAlliances((current) => upsertAlliance(current, alliance));
+
+    if (previousAlliance !== null && previousAlliance.name !== alliance.name) {
+      renameAllianceOnDeeds(previousAlliance.name, alliance.name);
+    }
+
+    return { alliance, ok: true };
+  }, [alliances, map, renameAllianceOnDeeds]);
+  const deleteAlliance = useCallback(async (allianceId: string): Promise<boolean> => {
+    if (map === null) {
+      return false;
+    }
+
+    const previousAlliance = alliances.find((alliance) => alliance.id === allianceId) ?? null;
+    const result = await requestJson<{ alliance: { id: string } }>(
+      `/api/maps/${map.id}/deed-alliances/${allianceId}`,
+      { method: "DELETE" },
+      ""
+    );
+
+    if (!result.ok) {
+      return false;
+    }
+
+    const { id } = result.body.alliance;
+    setAlliances((current) => current.filter((alliance) => alliance.id !== id));
+    updateAllianceColor(id, null);
+
+    if (previousAlliance !== null) {
+      renameAllianceOnDeeds(previousAlliance.name, null);
+    }
+
+    return true;
+  }, [alliances, map, renameAllianceOnDeeds, updateAllianceColor]);
   const openDialog = useCallback((next: DialogState) => {
     // Marker dialogs overlap the top-panel overlays; close them so only one
     // panel is ever open at a time.
@@ -1978,6 +2082,8 @@ export default function MapWorkspace({
             }}
           >
             <MarkerLayer
+              allianceColors={allianceColors}
+              alliances={alliances}
               activeRelocatableMarkerId={dialog?.mode === "edit" && !isPathMarker(dialog.marker) ? dialog.marker.id : null}
               highlightedMarkerIds={highlightedMarkerIds}
               mapSize={mapSize}
@@ -2161,6 +2267,7 @@ export default function MapWorkspace({
       ) : null}
       {dialog !== null && map !== null ? (
         <MarkerDialog
+          alliances={alliances}
           dialog={dialog}
           error={formError}
           map={map}
@@ -2199,6 +2306,8 @@ export default function MapWorkspace({
         />
         {canViewMap && map !== null ? (
           <MapSettingsOverlay
+            allianceColors={allianceColors}
+            alliances={alliances}
             isOpen={topPanel === "settings"}
             mapId={map.id}
             markerColors={markerColors}
@@ -2218,6 +2327,10 @@ export default function MapWorkspace({
             onMarkerColorsChange={setMarkerColors}
             onMarkerOpacitiesChange={setMarkerOpacities}
             onMarkerVisibilityChange={setMarkerVisibility}
+            onAllianceColorChange={updateAllianceColor}
+            onAllianceCreate={createAlliance}
+            onAllianceDelete={deleteAlliance}
+            onAllianceUpdate={updateAlliance}
             onNoteCategoryColorChange={updateNoteCategoryColor}
             onNoteCategoryMarkerShapeChange={updateNoteCategoryMarkerShape}
             onNoteCategoryPipSizeChange={updateNoteCategoryPipSize}
@@ -3939,6 +4052,7 @@ function MarkerContextSummary({ marker }: { marker: WorkspaceMarker }) {
 }
 
 function MarkerDialog({
+  alliances,
   dialog,
   error,
   map,
@@ -3948,6 +4062,7 @@ function MarkerDialog({
   onDisbandDeed,
   onSubmit
 }: {
+  alliances: DeedAlliance[];
   dialog: DialogState;
   error: string | null;
   map: WorkspaceMap;
@@ -3987,6 +4102,7 @@ function MarkerDialog({
           </div>
         ) : null}
         <MarkerFields
+          alliances={alliances}
           dialog={dialog}
           key={dialog.mode === "edit" ? dialog.marker.id : `${markerType}:${coordinate.x}:${coordinate.y}`}
           markerType={markerType}
@@ -4062,11 +4178,13 @@ function HoverMarkerPill({
 }
 
 function MarkerFields({
+  alliances,
   dialog,
   markerType,
   noteCategories,
   onDeedPreviewChange
 }: {
+  alliances: DeedAlliance[];
   dialog: DialogState;
   markerType: MarkerType;
   noteCategories: NoteCategory[];
@@ -4138,6 +4256,15 @@ function MarkerFields({
         <label><span>Name</span><input name="name" required defaultValue={deed?.name ?? ""} /></label>
         <label><span>Mayor</span><input name="founder" required defaultValue={deed?.founder ?? ""} /></label>
         <label><span>Founding date</span><input name="foundingDate" type="date" defaultValue={deed?.foundingDate ?? ""} /></label>
+        <label>
+          <span>Alliance</span>
+          <select defaultValue={deed?.alliance ?? ""} name="alliance">
+            <option value="">None</option>
+            {alliances.map((alliance) => (
+              <option key={alliance.id} value={alliance.name}>{alliance.name}</option>
+            ))}
+          </select>
+        </label>
         <div className="map-position-fields">
           <label><span>North</span><input name="north" required type="number" min={0} {...deedDimensionInputProps("north")} onChange={(event) => handleDimensionChange("north", event.currentTarget.value)} /></label>
           <label><span>West</span><input name="west" required type="number" min={0} {...deedDimensionInputProps("west")} onChange={(event) => handleDimensionChange("west", event.currentTarget.value)} /></label>
@@ -4646,7 +4773,7 @@ type MarkerPayloadResult =
 const MARKER_FORM_FIELDS: Partial<Record<MarkerType, readonly string[]>> = {
   annotation: ["text", "title"],
   camp: ["campType", "notes"],
-  deed: ["east", "foundingDate", "founder", "name", "north", "perimeter", "south", "west"],
+  deed: ["alliance", "east", "foundingDate", "founder", "name", "north", "perimeter", "south", "west"],
   minedoor: ["notes", "strength"],
   rift: ["arrivalDate", "estimatedRiftTime", "notes"]
 };
@@ -4730,6 +4857,14 @@ function upsertById<T extends { id: string }>(items: T[], item: T): T[] {
   return items.some((candidate) => candidate.id === item.id)
     ? items.map((candidate) => (candidate.id === item.id ? item : candidate))
     : [...items, item];
+}
+
+function sortAlliances(alliances: readonly DeedAlliance[]): DeedAlliance[] {
+  return [...alliances].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function upsertAlliance(alliances: DeedAlliance[], alliance: DeedAlliance): DeedAlliance[] {
+  return sortAlliances([...alliances.filter((candidate) => candidate.id !== alliance.id), alliance]);
 }
 
 function upsertNoteCategory(categories: NoteCategory[], category: NoteCategory): NoteCategory[] {
@@ -5725,6 +5860,7 @@ function getMarkerSearchText(marker: Exclude<WorkspaceMarker, { type: PathMarker
       "deed",
       marker.name,
       marker.founder,
+      marker.alliance ?? "",
       formatDeedDimensions(marker),
       marker.x,
       marker.y
@@ -5963,7 +6099,7 @@ function getMarkerContextMeta(marker: WorkspaceMarker): string {
   }
 
   if (marker.type === "deed") {
-    return `Deed | Mayor ${marker.founder} | ${formatDeedDimensions(marker)}`;
+    return `Deed | Mayor ${marker.founder}${marker.alliance === null ? "" : ` | Alliance ${marker.alliance}`} | ${formatDeedDimensions(marker)}`;
   }
 
   if (marker.type === "rift") {

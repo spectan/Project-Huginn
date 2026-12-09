@@ -16,6 +16,7 @@ import {
   DEFAULT_NOTE_CATEGORY_PIP_SIZE
 } from "@/lib/domain/note-categories";
 import type {
+  DeedAlliance,
   MarkerColors,
   MarkerOpacities,
   MarkerVisibility,
@@ -24,6 +25,7 @@ import type {
   WorkspaceMarker
 } from "@/lib/markers/marker-types";
 import type {
+  AllianceColors,
   NoteCategoryColors,
   NoteCategoryMarkerShapes,
   NoteCategoryPipSizes
@@ -39,6 +41,8 @@ import {
 
 type MarkerLayerProps = {
   activeRelocatableMarkerId: string | null;
+  allianceColors: AllianceColors;
+  alliances: DeedAlliance[];
   highlightedMarkerIds: Set<string>;
   mapSize: { heightPx: number; widthPx: number };
   markerColors: MarkerColors;
@@ -145,6 +149,8 @@ function EdgeSpans({ className, id, styles, testIdPrefix }: { className: string;
 function renderMarker(marker: Exclude<WorkspaceMarker, PathWorkspaceMarker>, props: MarkerLayerProps) {
   const {
     activeRelocatableMarkerId,
+    allianceColors,
+    alliances,
     highlightedMarkerIds,
     mapSize,
     markerColors,
@@ -247,6 +253,8 @@ function renderMarker(marker: Exclude<WorkspaceMarker, PathWorkspaceMarker>, pro
       return null;
     }
 
+    const deedColor = getDeedColor(marker, alliances, allianceColors, markerColors.deeds);
+
     return (
       <div className="map-marker-group" key={marker.id}>
         {visibility.overlays ? (
@@ -271,14 +279,14 @@ function renderMarker(marker: Exclude<WorkspaceMarker, PathWorkspaceMarker>, pro
             <EdgeSpans
               className="map-deed-border"
               id={marker.id}
-              styles={getDeedBorderStyles(marker, markerColors.deeds, markerOpacities.deeds, view)}
+              styles={getDeedBorderStyles(marker, deedColor, markerOpacities.deeds, view)}
               testIdPrefix="deed-border"
             />
             {visibility.deedPerimeters ? (
               <EdgeSpans
                 className="map-deed-perimeter"
                 id={marker.id}
-                styles={getDeedPerimeterStyles(marker, markerColors.deeds, markerOpacities.deeds, view)}
+                styles={getDeedPerimeterStyles(marker, deedColor, markerOpacities.deeds, view)}
                 testIdPrefix="deed-perimeter"
               />
             ) : null}
@@ -286,7 +294,7 @@ function renderMarker(marker: Exclude<WorkspaceMarker, PathWorkspaceMarker>, pro
               className={getMarkerClassName("map-deed-center map-deed-center--visual", isHighlighted, isRelocatable, "map-deed-center--relocatable")}
               data-testid={`deed-center-${marker.id}`}
               {...(isRelocatable ? handlers : {})}
-              style={getOpaqueCenterTileStyle(marker.x, marker.y, markerColors.deeds, view)}
+              style={getOpaqueCenterTileStyle(marker.x, marker.y, deedColor, view)}
             />
           </>
         ) : (
@@ -295,7 +303,7 @@ function renderMarker(marker: Exclude<WorkspaceMarker, PathWorkspaceMarker>, pro
             className={getMarkerClassName("map-deed-center map-deed-center--interactive", isHighlighted, isRelocatable, "map-deed-center--relocatable")}
             data-testid={`deed-center-${marker.id}`}
             {...handlers}
-            style={getOpaqueCenterTileStyle(marker.x, marker.y, markerColors.deeds, view)}
+            style={getOpaqueCenterTileStyle(marker.x, marker.y, deedColor, view)}
             type="button"
           />
         )}
@@ -667,6 +675,22 @@ function getSquareStyle(x: number, y: number, distance: number, view: MarkerLaye
     x: x - distance,
     y: y - distance
   }, view);
+}
+
+// Allied deeds use their alliance's color when one is set; everything else keeps the deed color.
+export function getDeedColor(
+  marker: Extract<WorkspaceMarker, { type: "deed" }>,
+  alliances: readonly DeedAlliance[],
+  allianceColors: AllianceColors,
+  defaultColor: string
+): string {
+  if (marker.alliance === null) {
+    return defaultColor;
+  }
+
+  const alliance = alliances.find((candidate) => candidate.name === marker.alliance);
+
+  return alliance === undefined ? defaultColor : allianceColors[alliance.id] ?? defaultColor;
 }
 
 function getDeedWidth(marker: Extract<WorkspaceMarker, { type: "deed" }>): number {
