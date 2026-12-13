@@ -86,7 +86,7 @@ import {
   percentageToOpacity,
   type PathMarkerType
 } from "./map-helpers";
-import { MarkerLayer } from "./marker-layer";
+import { MarkerLayer, getDeedColor } from "./marker-layer";
 import { readResponseError, requestJson } from "@/lib/client/request-json";
 
 const FALLBACK_MAP_SIZE_PX = 2048;
@@ -2219,6 +2219,8 @@ export default function MapWorkspace({
           />
         ) : (
           <MarkerContextMenu
+            allianceColors={allianceColors}
+            alliances={alliances}
             contextMenu={contextMenu}
             markerColors={markerColors}
             onCreate={(markerType) => startCreateMarker(markerType, { x: contextMenu.mapX, y: contextMenu.mapY }, contextMenu.view)}
@@ -2253,6 +2255,8 @@ export default function MapWorkspace({
       ) : null}
       {hoveredMarker !== null && contextMenu === null ? (
         <MarkerHoverDetails
+          allianceColors={allianceColors}
+          alliances={alliances}
           hoveredMarker={hoveredMarker}
           markerColors={markerColors}
           onMouseEnter={() => {
@@ -3819,12 +3823,16 @@ function WildernessOverlay({
 }
 
 function MarkerContextMenu({
+  allianceColors,
+  alliances,
   contextMenu,
   markerColors,
   onCreate,
   onDelete,
   onEdit
 }: {
+  allianceColors: AllianceColors;
+  alliances: DeedAlliance[];
   contextMenu: Extract<ContextMenuState, { mode: "marker" }>;
   markerColors: MarkerColors;
   onCreate(markerType: MarkerType): void;
@@ -3839,6 +3847,8 @@ function MarkerContextMenu({
       style={getContextMenuStyle(contextMenu.screenX, contextMenu.screenY)}
     >
       <MarkerContextRows
+        allianceColors={allianceColors}
+        alliances={alliances}
         coordinate={{ x: contextMenu.mapX, y: contextMenu.mapY }}
         markerColors={markerColors}
         markers={contextMenu.markers}
@@ -3854,12 +3864,16 @@ function MarkerContextMenu({
 }
 
 function MarkerContextRows({
+  allianceColors,
+  alliances,
   coordinate,
   markerColors,
   markers,
   onDelete,
   onEdit
 }: {
+  allianceColors: AllianceColors;
+  alliances: DeedAlliance[];
   coordinate: MapCoordinate;
   markerColors: MarkerColors;
   markers: WorkspaceMarker[];
@@ -3875,6 +3889,8 @@ function MarkerContextRows({
       <div className="map-context-marker-list">
         {markers.map((marker) => (
           <MarkerContextRow
+            allianceColors={allianceColors}
+            alliances={alliances}
             key={marker.id}
             marker={marker}
             markerColors={markerColors}
@@ -4017,11 +4033,15 @@ function CoordinateCopyRow({
 }
 
 function MarkerContextRow({
+  allianceColors,
+  alliances,
   marker,
   markerColors,
   onDelete,
   onEdit
 }: {
+  allianceColors: AllianceColors;
+  alliances: DeedAlliance[];
   marker: WorkspaceMarker;
   markerColors: MarkerColors;
   onDelete(marker: WorkspaceMarker): void;
@@ -4033,7 +4053,7 @@ function MarkerContextRow({
     <div
       className="map-context-marker-row"
       data-testid={`context-marker-row-${marker.id}`}
-      style={getMarkerContextRowStyle(marker, markerColors)}
+      style={getMarkerContextRowStyle(marker, markerColors, alliances, allianceColors)}
     >
       <MarkerContextSummary marker={marker} />
       <div className="map-context-marker-actions">
@@ -4136,11 +4156,15 @@ function MarkerDialog({
 }
 
 function MarkerHoverDetails({
+  allianceColors,
+  alliances,
   hoveredMarker,
   markerColors,
   onMouseEnter,
   onMouseLeave
 }: {
+  allianceColors: AllianceColors;
+  alliances: DeedAlliance[];
   hoveredMarker: HoveredMarkerState;
   markerColors: MarkerColors;
   onMouseEnter(): void;
@@ -4161,6 +4185,8 @@ function MarkerHoverDetails({
       <div className="map-hover-pill-stack">
         {hoveredMarker.markers.map((marker) => (
           <HoverMarkerPill
+            allianceColors={allianceColors}
+            alliances={alliances}
             key={marker.id}
             marker={marker}
             markerColors={markerColors}
@@ -4172,9 +4198,13 @@ function MarkerHoverDetails({
 }
 
 function HoverMarkerPill({
+  allianceColors,
+  alliances,
   marker,
   markerColors
 }: {
+  allianceColors: AllianceColors;
+  alliances: DeedAlliance[];
   marker: WorkspaceMarker;
   markerColors: MarkerColors;
 }) {
@@ -4182,7 +4212,7 @@ function HoverMarkerPill({
     <div
       className="map-context-marker-row map-hover-marker-pill"
       data-testid="hover-marker-pill"
-      style={getMarkerContextRowStyle(marker, markerColors)}
+      style={getMarkerContextRowStyle(marker, markerColors, alliances, allianceColors)}
     >
       <MarkerContextSummary marker={marker} />
     </div>
@@ -6141,14 +6171,27 @@ type MarkerContextRowStyle = CSSProperties & {
   "--map-context-marker-color": string;
 };
 
-function getMarkerContextRowStyle(marker: WorkspaceMarker, markerColors: MarkerColors): MarkerContextRowStyle {
+function getMarkerContextRowStyle(
+  marker: WorkspaceMarker,
+  markerColors: MarkerColors,
+  alliances: readonly DeedAlliance[],
+  allianceColors: AllianceColors
+): MarkerContextRowStyle {
   return {
-    "--map-context-marker-color": getMarkerContextColor(marker, markerColors)
+    "--map-context-marker-color": getMarkerContextColor(marker, markerColors, alliances, allianceColors)
   };
 }
 
-function getMarkerContextColor(marker: WorkspaceMarker, markerColors: MarkerColors): string {
-  return markerColors[getMarkerTypeKey(marker.type)];
+// Allied deeds show their alliance color in tooltips and menus, matching the map overlay.
+function getMarkerContextColor(
+  marker: WorkspaceMarker,
+  markerColors: MarkerColors,
+  alliances: readonly DeedAlliance[],
+  allianceColors: AllianceColors
+): string {
+  const defaultColor = markerColors[getMarkerTypeKey(marker.type)];
+
+  return marker.type === "deed" ? getDeedColor(marker, alliances, allianceColors, defaultColor) : defaultColor;
 }
 
 function formatDeedDimensions(marker: Extract<WorkspaceMarker, { type: "deed" }>): string {

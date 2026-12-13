@@ -2223,6 +2223,34 @@ describe("MapPage", () => {
     expect(screen.getByTestId("deed-border-top-deed-orphan").style.backgroundColor).toBe("rgb(250, 204, 21)");
   });
 
+  it("tints the hover tooltip with the alliance color for allied deeds only", () => {
+    renderWorkspace({
+      initialAlliances: [{ id: "alliance-1", name: "Northern League" }],
+      initialMarkers: [
+        makeDeed({ alliance: "Northern League", id: "deed-allied", name: "Allied Hold", x: 500, y: 600 }),
+        makeDeed({ alliance: null, id: "deed-free", name: "Free Hold", x: 800, y: 900 })
+      ],
+      initialSettings: {
+        ...DEFAULT_USER_MAP_SETTINGS,
+        allianceColors: { "alliance-1": "#112233" }
+      }
+    });
+
+    fireEvent.mouseMove(screen.getByRole("button", { name: "Deed Allied Hold at 500, 600" }), {
+      clientX: 420,
+      clientY: 430
+    });
+    const alliedPill = within(screen.getByRole("tooltip", { name: "Map items at 420, 430" })).getByTestId("hover-marker-pill");
+    expect(alliedPill.style.getPropertyValue("--map-context-marker-color")).toBe("#112233");
+
+    fireEvent.mouseMove(screen.getByRole("button", { name: "Deed Free Hold at 800, 900" }), {
+      clientX: 700,
+      clientY: 710
+    });
+    const freePill = within(screen.getByRole("tooltip", { name: "Map items at 700, 710" })).getByTestId("hover-marker-pill");
+    expect(freePill.style.getPropertyValue("--map-context-marker-color")).toBe("#facc15");
+  });
+
   it("offers the map's alliances when editing a deed", () => {
     renderWorkspace({
       initialAlliances: [
