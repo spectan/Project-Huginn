@@ -411,6 +411,16 @@ describe("map overlay styles", () => {
     expect(globalsCss).not.toContain("height: 48px");
     expect(globalsCss).not.toContain("width: 48px");
   });
+
+  it("makes the selected pin semi-transparent and labels it with its coordinates", () => {
+    const block = getStandaloneCssBlock(".map-selected-reticule");
+    const labelBlock = getStandaloneCssBlock(".map-selected-coordinate-label");
+
+    expect(block).toContain("opacity: 0.55");
+    expect(labelBlock).toContain("position: absolute");
+    expect(labelBlock).toContain("pointer-events: none");
+    expect(labelBlock).toContain("white-space: nowrap");
+  });
 });
 
 function getCssBlock(selector: string): string {

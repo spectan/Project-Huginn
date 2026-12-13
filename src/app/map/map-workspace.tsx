@@ -3542,13 +3542,25 @@ function SelectedCoordinateReticule({
     return null;
   }
 
+  const style = getScreenCoordinateStyle(coordinate, view);
+
   return (
-    <div
-      aria-label={`Selected coordinate ${coordinate.x}, ${coordinate.y}`}
-      className="map-selected-reticule"
-      data-testid="selected-coordinate-reticule"
-      style={getScreenCoordinateStyle(coordinate, view)}
-    />
+    <>
+      <div
+        aria-label={`Selected coordinate ${coordinate.x}, ${coordinate.y}`}
+        className="map-selected-reticule"
+        data-testid="selected-coordinate-reticule"
+        style={style}
+      />
+      <div
+        aria-hidden="true"
+        className="map-selected-coordinate-label"
+        data-testid="selected-coordinate-label"
+        style={style}
+      >
+        {coordinate.x}, {coordinate.y}
+      </div>
+    </>
   );
 }
 

@@ -1044,10 +1044,10 @@ describe("MapPage", () => {
 
     const menu = screen.getByRole("menu", { name: "Map actions" });
     expect(menu.className).toContain("map-context-menu");
-    expect(screen.getByText("125, 140")).toBeTruthy();
+    expect(within(screen.getByRole("menu", { name: "Map actions" })).getByText("125, 140")).toBeTruthy();
     expect(window.location.href).toBe(`${window.location.origin}/map?server=1&x=125&y=140`);
     const coordinateCopyButton = screen.getByRole("menuitem", { name: "Copy link to 125, 140" });
-    expect(screen.getByText("125, 140").closest("button")).toBe(coordinateCopyButton);
+    expect(within(screen.getByRole("menu", { name: "Map actions" })).getByText("125, 140").closest("button")).toBe(coordinateCopyButton);
     expect(coordinateCopyButton.querySelector(".map-context-coordinate-icon")).toBeTruthy();
     expect(screen.queryByRole("menuitem", { name: "Copy coordinates 125, 140" })).toBeNull();
     fireEvent.click(coordinateCopyButton);
@@ -1122,10 +1122,10 @@ describe("MapPage", () => {
     });
 
     expect(screen.getByRole("menu", { name: "Map actions" })).toBeTruthy();
-    expect(screen.getByText("125, 140")).toBeTruthy();
+    expect(within(screen.getByRole("menu", { name: "Map actions" })).getByText("125, 140")).toBeTruthy();
     expect(window.location.href).toBe(`${window.location.origin}/map?server=1&x=125&y=140`);
     const coordinateCopyButton = screen.getByRole("menuitem", { name: "Copy link to 125, 140" });
-    expect(screen.getByText("125, 140").closest("button")).toBe(coordinateCopyButton);
+    expect(within(screen.getByRole("menu", { name: "Map actions" })).getByText("125, 140").closest("button")).toBe(coordinateCopyButton);
     expect(coordinateCopyButton.querySelector(".map-context-coordinate-icon")).toBeTruthy();
     expect(screen.queryByRole("menuitem", { name: "Copy coordinates 125, 140" })).toBeNull();
     fireEvent.click(coordinateCopyButton);
@@ -4184,6 +4184,11 @@ describe("MapPage", () => {
     expect(reticule.getAttribute("aria-label")).toBe("Selected coordinate 1070, 278");
     expect(reticule.style.left).toBe("1024px");
     expect(reticule.style.top).toBe("1024px");
+
+    const label = screen.getByTestId("selected-coordinate-label");
+    expect(label.textContent).toBe("1070, 278");
+    expect(label.style.left).toBe("1024px");
+    expect(label.style.top).toBe("1024px");
   });
 
   it("selects a coordinate with a left click and updates the current link", async () => {
