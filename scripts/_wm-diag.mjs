@@ -1,6 +1,5 @@
 import sharp from "sharp";
 import crypto from "crypto";
-import { execSync } from "child_process";
 
 const SHOT = "/home/samwise/.openclaw/workspace/media/inbound/openclaw-staged-892b1bc8-088b-4336-889f-d77f807534f7/image---9a4dd192-adb2-418a-9065-fb7f601e52f0.png";
 const ORIG = "public/maps/celebration-terrain.png";
@@ -99,7 +98,6 @@ function scanScale(orig, shot, version, userId) {
     for(let oy=0;oy<BS;oy++)for(let ox=0;ox<BS;ox++){
       let n=0; const dCb=[],dCr=[],ch=[];
       for(let sy=0;sy<sBH;sy++)for(let sx=0;sx<sBW;sx++){
-        const oxq=(bx=>bx)(0);
         const oxx=(c.bx+sx)*BS+ox, oyy=(c.by+sy)*BS+oy;
         const sxx=sx*BS, syy=sy*BS;
         if(oxx+BS>orig.w||oyy+BS>orig.h||sxx+BS>shot.w||syy+BS>shot.h)continue;

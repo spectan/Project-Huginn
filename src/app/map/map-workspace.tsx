@@ -5983,7 +5983,9 @@ function navigateToServer(serverId: string): void {
   const url = new URL(window.location.href);
   url.searchParams.set("server", getMapSlug(serverId));
   url.searchParams.delete("layer");
-  window.location.assign(`${url.pathname}${url.search}${url.hash}`);
+  // A server switch must reinitialize the map and clear the previous server's layer.
+  window.history.pushState(null, "", url);
+  window.location.reload();
 }
 
 function getMapSlug(mapId: string): string {
