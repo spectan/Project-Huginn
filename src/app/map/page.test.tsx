@@ -201,7 +201,7 @@ describe("MapPage", () => {
     expect(within(permissionsGroup).queryByText("Celebration")).toBeNull();
     expect(within(permissionsGroup).queryByText("Read")).toBeNull();
     expect(within(permissionsGroup).queryByText("Denied")).toBeNull();
-    expect(within(accountDialog).getByText("Project Huginn - v1.4.2")).toBeTruthy();
+    expect(within(accountDialog).getByText("Project Huginn - v1.4.4")).toBeTruthy();
   });
 
   it("shows only read access for read-only users", () => {
